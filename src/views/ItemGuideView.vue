@@ -14,6 +14,7 @@ import type { PixelImage } from '../engine/pixels'
 import { buildGuide } from '../engine/steps'
 import { assetUrl, blockUrl, loadCatalog, textureUrl, type BuildableItem } from '../lib/catalog'
 import { setPageMeta } from '../lib/meta'
+import { itemMeta } from '../lib/seo'
 import { readStored, writeStored } from '../lib/storage'
 import NotFoundView from './NotFoundView.vue'
 import { flag, look, LOOK_OPTIONS, paintLimit } from '../lib/buildSettings'
@@ -108,7 +109,8 @@ async function loadItem(id: string) {
       return
     }
     item.value = found
-    setPageMeta(`How to build ${found.name}`, `Step-by-step guide and paint list for building a Minecraft ${found.name} out of real cubes.`)
+    const meta = itemMeta(found.name)
+    setPageMeta(meta.title, meta.description)
   } catch {
     if (token === itemToken) error.value = "Couldn't load the item list. Check your connection and try again."
   } finally {

@@ -1,6 +1,9 @@
+import { SITE_NAME, SITE_URL } from './seo'
+
 /** Site-wide details used in the header, footer and page metadata. */
 export const SITE = {
-  name: 'Block by Cube',
+  name: SITE_NAME,
+  url: SITE_URL,
   description: 'Step-by-step guides for building Minecraft items, blocks and skins out of real cubes.',
   github: 'https://github.com/thomasdevtran/minecraft_block_by_block',
   tiktok: { handle: '@babiiyi', url: 'https://www.tiktok.com/@babiiyi' },

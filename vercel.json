@@ -56,5 +56,9 @@
       ]
     }
   ],
-  "rewrites": [{ "source": "/((?!api/|api$|assets/|textures/|fonts/|data/|.*\\.[^/]+$).*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/item/:id([a-z0-9_]+)", "destination": "/item/:id.html" },
+    { "source": "/:page(skin|support|privacy|terms)", "destination": "/:page.html" },
+    { "source": "/((?!api/|api$|assets/|textures/|fonts/|data/|.*\\.[^/]+$).*)", "destination": "/index.html" }
+  ]
 }

@@ -208,7 +208,7 @@ describe('offline worker', () => {
     const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')) as {
       rewrites: { source: string }[]; headers: { source: string; headers: { key: string; value: string }[] }[]
     }
-    const spa = new RegExp(`^${config.rewrites[0]!.source}$`)
+    const spa = new RegExp(`^${config.rewrites.at(-1)!.source}$`)
     expect(spa.test('/sw.js')).toBe(false)
     expect(spa.test('/item/rose')).toBe(true)
     // No rule may give the worker a long cache, or browsers would notice new deploys late.

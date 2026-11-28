@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { loadCatalog } from './lib/catalog'
 import { setPageMeta } from './lib/meta'
-import { SITE } from './lib/site'
+import { PAGES } from './lib/seo'
 import { isChunkLoadError, reloadForNewDeploy } from './lib/recovery'
 import { showToast } from './lib/toast'
 
@@ -59,11 +59,7 @@ export const router = createRouter({
       path: '/',
       name: 'catalog',
       component: () => import('./views/CatalogView.vue'),
-      meta: {
-        needsCatalog: true,
-        title: 'Minecraft items, blocks and skins in real cubes',
-        description: 'Pick any Minecraft item, block, flower or skin and get a paint list plus step-by-step building instructions.',
-      },
+      meta: { needsCatalog: true, ...PAGES.catalog },
     },
     {
       path: '/item/:id',
@@ -76,10 +72,7 @@ export const router = createRouter({
       path: '/skin',
       name: 'skin',
       component: () => import('./views/SkinView.vue'),
-      meta: {
-        title: 'Build a player skin',
-        description: 'Look up a Minecraft player or upload a skin and build the character out of real cubes, step by step.',
-      },
+      meta: { ...PAGES.skin },
     },
     {
       path: '/skin/guide',
@@ -91,28 +84,19 @@ export const router = createRouter({
       path: '/support',
       name: 'support',
       component: () => import('./views/SupportView.vue'),
-      meta: {
-        title: 'Support the site',
-        description: `${SITE.name} is free and ad-free. If it helped you build something, you can chip in through Ko-fi or PayPal.`,
-      },
+      meta: { ...PAGES.support },
     },
     {
       path: '/privacy',
       name: 'privacy',
       component: () => import('./views/PrivacyView.vue'),
-      meta: {
-        title: 'Privacy & cookies',
-        description: 'How local build data, automatic page-visit counting, skin lookups and support payments work, and how to manage your privacy.',
-      },
+      meta: { ...PAGES.privacy },
     },
     {
       path: '/terms',
       name: 'terms',
       component: () => import('./views/TermsView.vue'),
-      meta: {
-        title: 'Terms of use',
-        description: `The plain-language terms for using ${SITE.name}, including safety notes and Minecraft trademark information.`,
-      },
+      meta: { ...PAGES.terms },
     },
     {
       path: '/:pathMatch(.*)*',
@@ -157,7 +141,10 @@ router.onError((error, to) => {
   else reloadForNewDeploy(to.fullPath)
 })
 
+/** Pages kept out of search: personal (account, saved builds, one person's skin), community and missing pages. */
+const NOT_INDEXED = new Set(['not-found', 'skin-guide', 'account', 'library'])
+
 router.afterEach((to, from) => {
   if (to.path !== from.path || !from.name) setPageMeta(to.meta.title, to.meta.description,
-    to.name === 'not-found' || to.name === 'skin-guide' || String(to.name ?? '').startsWith('community'))
+    NOT_INDEXED.has(String(to.name)) || String(to.name ?? '').startsWith('community'))
 })

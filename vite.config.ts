@@ -1,11 +1,12 @@
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, type Plugin } from 'vite'
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { GET as skinGet } from './api/skin/[username].ts'
 import { hashFiles, PHOTO_DIRS } from './scripts/asset-revision.ts'
+import { seoFiles, type SeoItem } from './scripts/seo-pages.ts'
 import { GET as statsGet, POST as statsPost } from './api/stats.ts'
 
 type Handler = (request: Request) => Promise<Response>
@@ -90,6 +91,24 @@ function offlineWorker(): Plugin {
   }
 }
 
+/** Writes the per-page heads, 404.html, sitemap.xml and robots.txt (scripts/seo-pages.ts) after the build. */
+function seoPages(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'seo-pages',
+    apply: 'build',
+    configResolved(config) { outDir = join(config.root, config.build.outDir) },
+    writeBundle() {
+      const shell = readFileSync(join(outDir, 'index.html'), 'utf8')
+      const { items } = JSON.parse(readFileSync(join(outDir, 'data/items.json'), 'utf8')) as { items: SeoItem[] }
+      for (const [file, content] of seoFiles(shell, items)) {
+        mkdirSync(dirname(join(outDir, file)), { recursive: true })
+        writeFileSync(join(outDir, file), content)
+      }
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   build: { manifest: true },
@@ -103,6 +122,7 @@ export default defineConfig({
   plugins: [
     vue(),
     offlineWorker(),
+    seoPages(),
     devApi({
       '/api/skin/': { GET: skinGet },
       '/api/stats': { GET: statsGet, POST: statsPost },
