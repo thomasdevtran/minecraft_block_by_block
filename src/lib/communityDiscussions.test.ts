@@ -26,16 +26,20 @@ beforeEach(() => {
 })
 
 describe('community discussion client', () => {
-  it('filters topics and uses the extra record to detect another page', async () => {
+  it('filters topics, continues after the last topic shown, and uses the extra record to detect another page', async () => {
     const rows = Array.from({ length: 21 }, (_, i) => ({ id: `${i}`, title: `Topic ${i}`, category: 'help' }))
     mocks.fetch.mockResolvedValueOnce(json(rows))
-    const page = await listCommunityTopics('help', 1)
+    const after = { created_at: '2026-11-10T23:39:53.074512+00:00', id: topicId }
+    const page = await listCommunityTopics('help', after)
     expect(page).toEqual({ items: rows.slice(0, 20), hasMore: true })
-    const url = new URL(String(mocks.fetch.mock.calls[0]?.[0]))
-    expect(url.searchParams.get('category')).toBe('eq.help')
-    expect(url.searchParams.get('order')).toBe('created_at.desc,id.desc')
-    expect(url.searchParams.get('offset')).toBe('20')
-    expect(url.searchParams.get('limit')).toBe('21')
+    const [request, init] = mocks.fetch.mock.calls[0] ?? []
+    const url = new URL(String(request))
+    expect(init?.method ?? 'GET').toBe('GET')
+    expect(url.pathname).toBe('/rest/v1/rpc/community_topics_page')
+    expect(url.searchParams.get('category_filter')).toBe('help')
+    expect(url.searchParams.get('after_created_at')).toBe(after.created_at)
+    expect(url.searchParams.get('after_id')).toBe(topicId)
+    expect(url.searchParams.has('offset')).toBe(false)
   })
 
   it('loads categories once in display order and retries after a failed load', async () => {
@@ -80,6 +84,9 @@ describe('community discussion client', () => {
 
   it('shows a friendly fallback when the migration is missing', async () => {
     mocks.fetch.mockResolvedValueOnce(json({ code: 'PGRST205', message: 'database details' }, 404))
+    await expect(listCommunityTopics('')).rejects.toThrow('not available yet')
+    // The paging function from the keyset migration isn't installed yet.
+    mocks.fetch.mockResolvedValueOnce(json({ code: 'PGRST202', message: 'database details' }, 404))
     await expect(listCommunityTopics('')).rejects.toThrow('not available yet')
   })
 

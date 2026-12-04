@@ -79,6 +79,7 @@ beforeAll(async () => {
   await db.exec(sqlFile('migrations/202611100002_community_moderation.sql'))
   await db.exec(sqlFile('migrations/202611150001_age_screen.sql'))
   await db.exec(sqlFile('migrations/202611230001_database_foundations.sql'))
+  await db.exec(sqlFile('migrations/202612040001_keyset_topic_pagination.sql'))
 }, 30_000)
 
 afterAll(async () => { await db?.close() })
@@ -92,7 +93,7 @@ describe('account migrations with existing library and community data', () => {
     expect((await db.query(existingDiscussionsSql)).rows).toEqual(existingDiscussions)
   })
 
-  it.each(['saved_builds', 'library_limits', 'community_profiles', 'community_discussions', 'community_moderation', 'age_screen', 'database_foundations'])('passes the %s SQL regression checks', async name => {
+  it.each(['saved_builds', 'library_limits', 'community_profiles', 'community_discussions', 'community_moderation', 'age_screen', 'database_foundations', 'keyset_topic_pagination'])('passes the %s SQL regression checks', async name => {
     try {
       const results = await db.exec(sqlFile(`tests/${name}.sql`))
       expect(results.some(result => result.rows.some(row => typeof row.result === 'string' && row.result.includes('passed')))).toBe(true)

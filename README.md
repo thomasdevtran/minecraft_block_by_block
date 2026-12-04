@@ -228,6 +228,7 @@ Signed-in users with a confirmed email can choose or edit a public username in *
 
 - **Categories** are rows in `public.community_categories` (`id`, `label`, `sort_order`, `accepts_topics`). To add one, insert a row from the database console; no deploy is needed. To retire one, set `accepts_topics = false`: its topics stay readable and filterable, but it takes no new topics. Don't delete a category that topics still use.
 - **Reading:** visitors can read visible discussions.
+- **Topic pages** use keyset pagination (`202612040001_keyset_topic_pagination.sql`): `community_topics_page` continues after the last topic shown, so every page costs the same. With offset pagination, page 200 of 20,000 topics took ~580 ms and deep pages used most of the database's time under load. Replies still use offset pages.
 - **Posting:** needs a confirmed email and a public username. Titles and messages render as plain text.
 - **Limits:** the database checks identity, text limits and locked or hidden topics. It enforces a shared 30-second cooldown and rolling 24-hour limits of five topics and 30 replies.
 - **Account deletion** unlinks the author from their posts, which then show "Deleted account."
@@ -242,7 +243,7 @@ Signed-in users with a confirmed email can choose or edit a public username in *
 - **The browser cannot write** reports, memberships, audit records or content visibility directly. No privileged Supabase key is in the frontend.
 - **Moderator setup** is an operator action: insert the confirmed account's UUID into `craft_private.community_moderators` from the trusted database console, and remove the row to revoke access. Moderator access comes only from that table and a confirmed Auth identity, never from profile or user metadata.
 
-**Hosted status:** the usernames migration is applied. The discussions, moderation, age-screen and database-foundations migrations must be pushed in order with `npm run db:push`, then the hosted Auth/API behavior verified. Check `npm run db:status` for the current list. Push before deploying: from 2026-11-23, Community reads its categories from the database and shows "not available" without them.
+**Hosted status:** as of 2026-12-04 every migration through `202612040001_keyset_topic_pagination.sql` is applied. Check `npm run db:status` for the current list. Push migrations before deploying: Community reads its categories and topic pages from the database and shows "not available" without them.
 
 ---
 
@@ -676,6 +677,12 @@ The approved plan had three phases, each stopping for my review:
 ## Changelog
 
 Newest first. Dates come from the commit history and the dated review and measurement notes this file replaced.
+
+### 2026-12-04: Keyset pagination for topics
+- **New migration** `202612040001_keyset_topic_pagination.sql`, with `supabase/tests/keyset_topic_pagination.sql`. Push it before deploying this version.
+- **Why:** a stress test on a staging project seeded with 20,000 topics and 200,000 replies peaked at ~490 requests/s. `pg_stat_statements` showed the offset topic list used 85% of database time; page 200 read 4,021 rows to return 21 (~580 ms).
+- **Fix:** `community_topics_page` continues after the last topic shown, using the existing indexes (`EXPLAIN`: 0.3 ms and 128 buffers for page 200). `CommunityView` keeps where each page starts, so Previous and Next work as before.
+- **Result:** the same traffic mix peaked at ~750 requests/s, with p95 at 200 concurrent workers falling from 848 ms to 475 ms.
 
 ### 2026-11-23: Database foundations
 - **New migration** `202611230001_database_foundations.sql`, with `supabase/tests/database_foundations.sql`. Push it before deploying this version.

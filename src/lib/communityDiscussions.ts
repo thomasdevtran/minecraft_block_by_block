@@ -44,7 +44,8 @@ const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyl
 export const communityDate = (value: string) => dates.format(new Date(value))
 
 function readError(code: string) {
-  return new Error(code === '42P01' || code === 'PGRST205'
+  // PGRST202: the topic paging function isn't installed yet.
+  return new Error(code === '42P01' || code === 'PGRST205' || code === 'PGRST202'
     ? 'Discussions are not available yet. Please check back later.'
     : 'Could not load the discussion. Please try again.')
 }
@@ -69,14 +70,26 @@ export function listCommunityCategories(): Promise<CommunityCategory[]> {
   return categories
 }
 
-export async function listCommunityTopics(category: string, page = 0) {
-  let query = (await requireSupabase()).from('community_topics').select(TOPIC_FIELDS)
-  if (category) query = query.eq('category', category)
-  const start = page * PAGE_SIZE
-  const { data, error } = await query.order('created_at', { ascending: false }).order('id', { ascending: false })
-    .range(start, start + PAGE_SIZE).overrideTypes<TopicSummary[], { merge: false }>()
+/** Where the next page of topics starts: the last topic on the current page. */
+export type TopicCursor = Pick<TopicSummary, 'created_at' | 'id'>
+
+/**
+ * One page of topics, newest first. Pass the last topic of the previous page as `after`
+ * (keyset pagination), so a later page costs the database the same as the first one.
+ */
+export async function listCommunityTopics(category: string, after: TopicCursor | null = null) {
+  const args: Record<string, string> = {}
+  if (category) args.category_filter = category
+  if (after) {
+    args.after_created_at = after.created_at
+    args.after_id = after.id
+  }
+  const { data, error } = await (await requireSupabase()).rpc('community_topics_page', args, { get: true })
+    .select(TOPIC_FIELDS)
   if (error) throw readError(error.code)
-  return pageOf(data)
+  // The client has no generated database types, so an untyped rpc() reads as one value; the
+  // function returns a set of topics.
+  return pageOf((data ?? []) as unknown as TopicSummary[])
 }
 
 export async function loadCommunityTopic(id: string): Promise<CommunityTopic | null> {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { communityDate, listCommunityCategories, listCommunityTopics, type CommunityCategory, type TopicSummary } from '../lib/communityDiscussions'
+import { communityDate, listCommunityCategories, listCommunityTopics, type CommunityCategory, type TopicCursor, type TopicSummary } from '../lib/communityDiscussions'
 import { accountsEnabled } from '../lib/supabase'
 import { authReady, user } from '../lib/auth'
 import { isCommunityModerator } from '../lib/communityModeration'
@@ -10,6 +10,10 @@ import { usePageFocus } from '../lib/dom'
 const category = ref('')
 const categories = ref<CommunityCategory[]>([])
 const page = ref(0)
+// Where each page starts (keyset pagination): the last topic of the page before it. Page 0 starts
+// at the top; a page's entry is filled in when the page before it loads, which is the only way to
+// reach it, and Previous reuses the entries already filled in.
+const pageStarts: (TopicCursor | null)[] = [null]
 const retry = ref(0)
 const topics = ref<TopicSummary[]>([])
 const hasMore = ref(false)
@@ -49,10 +53,13 @@ watch([category, page, retry], async ([filter, currentPage], _previous, onCleanu
   topics.value = []
   hasMore.value = false
   try {
-    const result = await listCommunityTopics(filter, currentPage)
+    if (currentPage === 0) pageStarts.length = 1
+    const result = await listCommunityTopics(filter, pageStarts[currentPage] ?? null)
     if (!current) return
     topics.value = result.items
     hasMore.value = result.hasMore
+    const last = result.items.at(-1)
+    if (result.hasMore && last) pageStarts[currentPage + 1] = { created_at: last.created_at, id: last.id }
   } catch (failure) {
     if (current) error.value = failure instanceof Error ? failure.message : 'Could not load topics.'
   } finally {
